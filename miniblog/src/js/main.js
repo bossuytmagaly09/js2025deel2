@@ -2,82 +2,86 @@
 import '../scss/styles.scss'
 // Import all of Bootstrap’s JS
 import * as bootstrap from 'bootstrap'
-async function loadPokeAPI() {
-    const grid = document.querySelector(".row.row-cols-1.row-cols-sm-2.row-cols-md-3.row-cols-lg-4.g-4");
+async function loadBlogPost() {
+    const idInput = document.querySelector("#ex3_post_id");
+    const statusBox = document.querySelector("#ex3_status");
+
+    const postCard = document.querySelector("#ex3_post_card");
+    const commentsCard = document.querySelector("#ex3_comments_card");
+
+    const titleEl = document.querySelector("#ex3_title");
+    const bodyEl = document.querySelector("#ex3_body");
+
+    const commentsList = document.querySelector("#ex3_comments_list");
+    const commentsEmpty = document.querySelector("#ex3_comments_empty");
+
+    // Oude content verbergen
+    postCard.classList.add("d-none");
+    commentsCard.classList.add("d-none");
+    commentsList.innerHTML = "";
+    commentsEmpty.classList.remove("d-none");
+
+    const postId = idInput.value.trim();
+
+    // Validatie
+    if (!postId || isNaN(postId)) {
+        statusBox.className = "alert alert-warning";
+        statusBox.textContent = "⚠️ Vul een geldig numeriek post ID in.";
+        return;
+    }
+
+    // Status: laden
+    statusBox.className = "alert alert-info";
+    statusBox.textContent = "⏳ Bezig met laden...";
 
     try {
-        console.log("Lijst ophalen...");
+        // POST + COMMENTS PARALLEL LADEN
+        const postURL = `https://jsonplaceholder.typicode.com/posts/${postId}`;
+        const commentsURL = `https://jsonplaceholder.typicode.com/comments?postId=${postId}`;
 
-        const res = await fetch("https://pokeapi.co/api/v2/pokemon?limit=20");
-        if (!res.ok) throw new Error("Load error (list)");
+        const [postRes, commentsRes] = await Promise.all([
+            fetch(postURL),
+            fetch(commentsURL)
+        ]);
 
-        const data = await res.json();
-        const list = data.results; // [{ name, url }, ...]
+        if (!postRes.ok) throw new Error("Post niet gevonden.");
+        if (!commentsRes.ok) throw new Error("Comments niet gevonden.");
 
-        // Alle detail-requests parallel ophalen
-        console.log("Details ophalen...");
-        const detailPromises = list.map(p =>
+        const postData = await postRes.json();
+        const commentsData = await commentsRes.json();
 
-            //p.url = bijv. "https://pokeapi.co/api/v2/pokemon/1/"
-            fetch(p.url).then(r => {
-                if (!r.ok) throw new Error("Load error (detail)");
-                return r.json();
-            })
-        );
+        // --- POST TONEN ---
+        titleEl.textContent = postData.title;
+        bodyEl.textContent = postData.body;
+        postCard.classList.remove("d-none");
 
-        const details = await Promise.all(detailPromises);
+        // --- COMMENTS TONEN ---
+        if (commentsData.length > 0) {
+            commentsEmpty.classList.add("d-none");
 
-        // Cards genereren
-        grid.innerHTML = details
-            .map(poke => {
-                const id = poke.id;                                   // nummer
-                const name = poke.name;                               // naam
-                const img = poke.sprites.front_default;               // sprite
-                const types = poke.types
-                    .map(t => t.type.name)
-                    .join(" / ");                                     // bv "grass / poison"
-                const heightM = (poke.height / 10).toFixed(1);        // decimeters -> meter
-                const weightKg = (poke.weight / 10).toFixed(1);       // hectogram -> kg
+            commentsList.innerHTML = commentsData
+                .map(c => `
+                    <li class="list-group-item">
+                        <strong>${c.name}</strong><br>
+                        <small class="text-muted">${c.email}</small>
+                        <p class="mt-2 mb-0">${c.body}</p>
+                    </li>
+                `)
+                .join("");
+        }
 
-                return `
-                <div class="col">
-                    <div class="card shadow-sm h-100 border-0">
-                        <div class="card-header bg-primary text-white text-center text-capitalize">
-                            ${name}
-                        </div>
-                        <img
-                            src="${img}"
-                            class="card-img-top p-3"
-                            alt="${name}"
-                        >
-                        <div class="card-body">
-                            <h5 class="card-title text-center">#${String(id).padStart(3, "0")}</h5>
-                            <ul class="list-group small">
-                                <li class="list-group-item d-flex justify-content-between">
-                                    <span>Type</span><span class="text-capitalize">${types}</span>
-                                </li>
-                                <li class="list-group-item d-flex justify-content-between">
-                                    <span>Hoogte</span><span>${heightM} m</span>
-                                </li>
-                                <li class="list-group-item d-flex justify-content-between">
-                                    <span>Gewicht</span><span>${weightKg} kg</span>
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>`;
-            })
-            .join("");
+        commentsCard.classList.remove("d-none");
+
+        // --- ✔️ STATUS MET AANTAL COMMENTS ---
+        const count = commentsData.length;
+        statusBox.className = "alert alert-success";
+        statusBox.textContent = `✔️ Post succesvol geladen (${count} comments)`;
 
     } catch (err) {
-        console.error("API fout:", err);
-        grid.innerHTML = `
-            <div class="col">
-                <div class="alert alert-danger w-100">
-                    ❌ Fout bij het laden van de Pokédex.
-                </div>
-            </div>`;
+        statusBox.className = "alert alert-danger";
+        statusBox.textContent = "❌ Fout: " + err.message;
     }
 }
 
-document.addEventListener("DOMContentLoaded", loadPokeAPI);
+// Button koppelen
+document.querySelector("#ex3_btn").addEventListener("click", loadBlogPost);
